@@ -98,7 +98,9 @@ public:
     void setAvgActivityCalories(double cal);
 
     // --- Ввод и обновление ---
-    void inputInitialData(); // Ввод всех данных при первом запуске
+    // Ввод всех данных при первом запуске.
+    // Если передан presetId, никнейм не спрашивается, а берётся из него.
+    void inputInitialData(const std::string &presetId = "");
     void updateNorms();      // Принудительный пересчет норм
 
     // --- Проверки и статусы ---

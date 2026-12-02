@@ -18,25 +18,10 @@ void Diary::loadFromFile()
         return;
     }
 
-    entries.clear();
-
-    // Читаем количество записей
-    std::size_t count = 0;
-    in.read(reinterpret_cast<char *>(&count), sizeof(count));
-
-    if (!in)
-        return;
-
-    entries.resize(count);
-    for (std::size_t i = 0; i < count; ++i)
+    if (!load(in))
     {
-        entries[i].load(in);
-        if (!in)
-        {
-            // Файл повреждён, очищаем дневник
-            entries.clear();
-            return;
-        }
+        // Файл повреждён, очищаем дневник
+        entries.clear();
     }
 }
 
@@ -51,15 +36,45 @@ void Diary::saveToFile() const
         return;
     }
 
-    // Сначала пишем количество записей
+    save(out);
+}
+
+// Записывает дневник в открытый поток: количество записей, затем сами записи
+void Diary::save(std::ofstream &out) const
+{
     std::size_t count = entries.size();
     out.write(reinterpret_cast<const char *>(&count), sizeof(count));
 
-    // Затем сами записи
     for (const auto &e : entries)
     {
         e.save(out);
     }
+}
+
+// Читает дневник из открытого потока.
+// Читаем во временный вектор, чтобы при ошибке не испортить текущие данные.
+bool Diary::load(std::ifstream &in)
+{
+    std::size_t count = 0;
+    in.read(reinterpret_cast<char *>(&count), sizeof(count));
+    if (!in)
+        return false;
+
+    // Защита от мусорного значения в повреждённом файле
+    const std::size_t MAX_ENTRIES = 100000;
+    if (count > MAX_ENTRIES)
+        return false;
+
+    std::vector<DiaryEntry> loaded(count);
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        loaded[i].load(in);
+        if (!in)
+            return false;
+    }
+
+    entries = loaded;
+    return true;
 }
 
 // Ищет запись по дате. Если находит — возвращает ссылку на неё.
