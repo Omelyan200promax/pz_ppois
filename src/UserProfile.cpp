@@ -86,7 +86,7 @@ void UserProfile::setAvgActivityCalories(double cal)
 }
 
 // Запрашивает у пользователя личные данные при первом запуске
-void UserProfile::inputInitialData()
+void UserProfile::inputInitialData(const std::string &presetId)
 {
     std::cout << "========================================\n";
     std::cout << "  ВНИМАНИЕ! БЕЗОПАСНОЕ ПОХУДЕНИЕ\n";
@@ -95,10 +95,18 @@ void UserProfile::inputInitialData()
     std::cout << "- Для снижения веса на 10 кг нужно минимум 2-3 месяца.\n";
     std::cout << "========================================\n\n";
 
-    std::cout << "Введите ваш никнейм (ID): ";
-    std::string tmpNick;
-    std::getline(std::cin >> std::ws, tmpNick);
-    setNickname(tmpNick);
+    if (presetId.empty())
+    {
+        std::cout << "Введите ваш никнейм (ID): ";
+        std::string tmpNick;
+        std::getline(std::cin >> std::ws, tmpNick);
+        setNickname(tmpNick);
+    }
+    else
+    {
+        setNickname(presetId);
+        std::cout << "Ваш ID: " << presetId << "\n";
+    }
 
     // Улучшенная лямбда с проверкой минимума и максимума
     auto readDouble = [](const std::string &prompt, double minV, double maxV) -> double

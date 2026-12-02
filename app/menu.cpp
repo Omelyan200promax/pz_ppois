@@ -50,11 +50,12 @@ double Menu::readDouble(const std::string &prompt, double min, double max) const
 }
 
 // Первоначальная настройка при запуске
-void Menu::showInitialSetup()
+void Menu::showInitialSetup(const std::string &id)
 {
     std::cout << "Добро пожаловать в трекер питания и активности!\n";
+    diary.clear(); // новый человек начинает с пустого дневника
     // Ввод профиля (там уже есть предупреждение о безопасном похудении)
-    user.inputInitialData();
+    user.inputInitialData(id);
 
     // Выбор активностей из каталога
     std::cout << "\nВыберите ваши активности. (Введите 1, чтобы выбрать, 0 - пропустить)\n";
@@ -87,10 +88,67 @@ void Menu::showInitialSetup()
 }
 
 // Главное меню
+// Вход по ID. Возвращает false, если пользователь решил выйти.
+bool Menu::login()
+{
+    std::cout << "=== ВХОД ===\n";
+    while (true)
+    {
+        std::cout << "Введите ваш ID (никнейм) или 0 для выхода: ";
+        std::string id;
+        if (!std::getline(std::cin >> std::ws, id))
+            return false; // ввод закрыт
+
+        if (id == "0")
+            return false;
+
+        if (!FileManager::isValidId(id))
+        {
+            std::cout << "Ошибка: ID не должен быть пустым или длиннее "
+                      << FileManager::MAX_ID_LENGTH << " байт (кириллица - 2 байта на букву).\n";
+            continue;
+        }
+
+        // 1) Ищем ID в общем файле users.bin
+        if (fileManager.userExists(id))
+        {
+            // 2) Нашли - открываем личный файл этого человека
+            if (fileManager.loadUser(id, user, diary))
+            {
+                std::cout << "С возвращением, " << id << "!\n";
+                return true;
+            }
+            std::cout << "Ошибка: личный файл пользователя повреждён или не найден.\n";
+            continue;
+        }
+
+        // 3) Не нашли - предлагаем создать нового
+        std::cout << "Пользователь \"" << id << "\" не найден. Создать нового? (1 - да, 0 - нет): ";
+        if (readInt("", 0, 1) == 0)
+            continue;
+
+        showInitialSetup(id);
+        if (!fileManager.createUser(user, diary))
+        {
+            std::cout << "Ошибка: не удалось создать файл пользователя.\n";
+            return false;
+        }
+        return true;
+    }
+}
+
+// Сохраняет профиль и дневник текущего пользователя
+void Menu::saveCurrentUser()
+{
+    if (!fileManager.saveUser(user, diary))
+        std::cout << "Ошибка: не удалось сохранить данные пользователя!\n";
+}
+
 void Menu::run()
 {
-    showInitialSetup();
-    
+    if (!login())
+        return;
+
     while (running)
     {
         showMainMenu();
@@ -122,11 +180,9 @@ void Menu::showMainMenu()
         case 7: showResult(); break;
         case 0: 
         running = false;
-        std::ofstream uf("user.bin", std::ios::binary);
-        user.save(uf);
+        saveCurrentUser();
         productCatalog.saveToFile();
         activityCatalog.saveToFile();
-        diary.saveToFile();
         std::cout << "Данные сохранены. До свидания!\n";
         break;
     }
@@ -153,8 +209,8 @@ void Menu::showDiary()
     
     showDiaryEntryMenu(entry);
     
-    diary.saveToFile();
     recalculateActivityAverage(); // Пересчитываем норму калорий после тренировок!
+    saveCurrentUser();            // Сохраняем уже с пересчитанными нормами
 }
 
 void Menu::showDiaryEntryMenu(DiaryEntry &entry)
@@ -270,7 +326,7 @@ void Menu::showCalendar()
     int choice = readInt("Удалить запись по дате? (1 - да, 0 - назад): ", 0, 1);
     if (choice == 1) {
         Date d; d.inputFromConsole();
-        if (calendar.deleteByDate(d)) diary.saveToFile();
+        if (calendar.deleteByDate(d)) saveCurrentUser();
     }
 }
 
@@ -280,7 +336,7 @@ void Menu::showNewEntry()
     Date d;
     d.inputFromConsole();
     diary.getOrCreateEntry(d);
-    diary.saveToFile();
+    saveCurrentUser();
     std::cout << "Запись на " << d.toString() << " создана!\n";
 }
 
@@ -300,9 +356,8 @@ void Menu::showResult()
         user.reset();
         diary.clear();
         
-        // Очищаем файлы
-        diary.saveToFile();
-        // (user.save нужно делать, если есть отдельный файл)
+        // Перезаписываем личный файл (ID остаётся тем же)
+        saveCurrentUser();
         running = false; // Выход или перезапуск
     }
 }
