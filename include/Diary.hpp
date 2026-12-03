@@ -24,6 +24,12 @@ public:
     void loadFromFile();
     void saveToFile() const;
 
+    // Запись/чтение в уже открытый поток (нужны FileManager, чтобы хранить
+    // дневник внутри личного файла пользователя).
+    // load возвращает false при ошибке и в этом случае дневник не меняет.
+    void save(std::ofstream &out) const;
+    bool load(std::ifstream &in);
+
     // Основной метод: найти запись по дате или создать новую.
     // Возвращает ссылку, чтобы меню могло сразу её редактировать.
     DiaryEntry &getOrCreateEntry(const Date &date);
