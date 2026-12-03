@@ -2,6 +2,7 @@
 #include <iomanip> // std::fixed, std::setprecision
 #include <limits>  // std::numeric_limits
 #include <string>
+#include "ui.hpp"
 
 // Конструктор: создает запись о сне с указанным количеством часов
 SleepRecord::SleepRecord(double hours_)
@@ -31,40 +32,17 @@ double SleepRecord::calcBurnedKcal(double basalMetabolism) const
 // Запрашивает у пользователя количество часов сна с консоли
 void SleepRecord::inputFromConsole()
 {
-    auto readDouble = [](const std::string &prompt) -> double
-    {
-        double v;
-        while (true)
-        {
-            std::cout << prompt;
-            if (std::cin >> v)
-            {
-                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // очистка буфера
-                if (v >= 0.0 && v <= 24.0)
-                    return v;
-                std::cout << "Ошибка: сон должен быть от 0 до 24 часов.\n";
-            }
-            else
-            {
-                std::cin.clear();
-                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-                std::cout << "Ошибка: введите число.\n";
-            }
-        }
-    };
-
-    hours = readDouble("Сколько часов вы спали: ");
+    hours = ui::readDouble("Сколько часов вы спали (0-24): ", 0.0, 24.0);
 }
 
 // Выводит информацию о сне (время сна, норму и потраченные калории)
 void SleepRecord::print(double norm, double bmr) const
 {
-    std::cout << std::fixed << std::setprecision(1);
-    std::cout << "Сон: " << hours << " ч";
+    std::cout << "Сон: " << ui::num(hours) << " ч";
     if (norm > 0.0)
-        std::cout << " (норма: " << norm << " ч)";
+        std::cout << ui::dim(" из " + ui::num(norm)) << "  " << ui::bar(hours / norm, 12);
     if (bmr > 0.0)
-        std::cout << " | Потрачено во сне: " << calcBurnedKcal(bmr) << " ккал";
+        std::cout << ui::dim("  (во сне расходуется " + ui::num(calcBurnedKcal(bmr), 0) + " ккал)");
     std::cout << "\n";
 }
 

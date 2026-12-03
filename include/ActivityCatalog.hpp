@@ -21,6 +21,9 @@ private:
     void fillDefaults();
 
 public:
+    // Название ходьбы: для неё в программе особый ввод (шаги и темп)
+    static const char *WALKING_NAME;
+
     // Конструктор принимает имя файла, по умолчанию activities.bin
     explicit ActivityCatalog(const std::string &file = "activities.bin");
 
@@ -37,7 +40,7 @@ public:
     // Поиск по названию, возвращает указатель или nullptr
     PhysicalActivity *findByName(const std::string &name);
 
-    // Сортировка по алфавиту
+    // Сортировка по алфавиту (ходьба всегда первая)
     void sortAlphabetically();
 
     // Вывод всего каталога

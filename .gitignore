@@ -39,3 +39,8 @@ Thumbs.db
 # Временное 
 *.log
 *.tmp
+# Данные пользователей (демо-данные demo_data/ в репозитории остаются)
+data/
+/diary.bin
+/catalog.bin
+/activities.bin

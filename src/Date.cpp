@@ -1,4 +1,7 @@
 #include "Date.hpp"
+#include "ui.hpp"
+#include "Utf8.hpp"
+#include <cctype>
 
 #include <sstream>
 #include <iomanip>
@@ -136,43 +139,123 @@ bool Date::operator>=(const Date &other) const
     return !(*this < other);
 }
 
-// Запрашивает дату у пользователя с консоли (с поддержкой команды 'now')
-void Date::inputFromConsole()
+// Короткое название дня недели (01.01.1970 - четверг)
+std::string Date::weekdayShort() const
+{
+    static const char *names[7] = {"вс", "пн", "вт", "ср", "чт", "пт", "сб"};
+    int n = ((toDayNumber() + 4) % 7 + 7) % 7;
+    return names[n];
+}
+
+// Сегодняшняя дата
+Date Date::today()
+{
+    std::time_t t = std::time(nullptr);
+    std::tm *now = std::localtime(&t);
+    return Date(now->tm_mday, now->tm_mon + 1, now->tm_year + 1900);
+}
+
+// Число дней от 01.01.1970 (алгоритм "days from civil")
+int Date::toDayNumber() const
+{
+    int y = year;
+    int m = month;
+    y -= (m <= 2) ? 1 : 0;
+    int era = (y >= 0 ? y : y - 399) / 400;
+    int yoe = y - era * 400;
+    int doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + day - 1;
+    int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + doe - 719468;
+}
+
+// Обратное преобразование: номер дня -> дата
+Date Date::fromDayNumber(int z)
+{
+    z += 719468;
+    int era = (z >= 0 ? z : z - 146096) / 146097;
+    int doe = z - era * 146097;
+    int yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    int y = yoe + era * 400;
+    int doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    int mp = (5 * doy + 2) / 153;
+    int d = doy - (153 * mp + 2) / 5 + 1;
+    int m = mp + (mp < 10 ? 3 : -9);
+    return Date(d, m, y + (m <= 2 ? 1 : 0));
+}
+
+// Разница в днях между двумя датами
+int Date::daysBetween(const Date &a, const Date &b)
+{
+    return b.toDayNumber() - a.toDayNumber();
+}
+
+// Дата через n дней
+Date Date::addDays(int n) const
+{
+    return fromDayNumber(toDayNumber() + n);
+}
+
+// Запрашивает дату у пользователя с консоли
+void Date::inputFromConsole(const std::string &prompt)
 {
     while (true)
     {
-        std::cout << "Введите дату в формате ДД.ММ.ГГГГ (или 'now' для текущей): ";
-        std::string input;
-        std::getline(std::cin >> std::ws, input);
+        std::string input = ui::readLine(prompt);
 
-        // Если введено 'now', берём текущую системную дату
-        if (input == "now")
+        // Enter, "now", "сегодня" - сегодняшняя дата
+        std::string low = utf8::lower(input);
+        if (input.empty() || low == "now" || low == "сегодня" || low == "today")
         {
-            std::time_t t = std::time(nullptr);
-            std::tm *now = std::localtime(&t);
-            day = now->tm_mday;
-            month = now->tm_mon + 1;
-            year = now->tm_year + 1900;
+            *this = today();
             return;
         }
 
-        // Пытаемся распарсить строку напрямую
-        std::istringstream iss(input);
-        char dot1, dot2;
-        int d_val = 0, m_val = 0, y_val = 0;
-
-        if (iss >> d_val >> dot1 >> m_val >> dot2 >> y_val && dot1 == '.' && dot2 == '.')
+        // "-1" - вчера, "-2" - позавчера и т.д.
+        if (input[0] == '-' && input.size() > 1)
         {
+            bool digits = true;
+            for (std::size_t i = 1; i < input.size(); ++i)
+            {
+                if (!std::isdigit(static_cast<unsigned char>(input[i])))
+                    digits = false;
+            }
+            if (digits && input.size() <= 5)
+            {
+                *this = today().addDays(-std::stoi(input.substr(1)));
+                return;
+            }
+        }
+        if (low == "вчера")
+        {
+            *this = today().addDays(-1);
+            return;
+        }
+
+        // ДД.ММ.ГГГГ или ДД.ММ (тогда берём текущий год)
+        std::istringstream iss(input);
+        char dot1 = 0, dot2 = 0;
+        int d_val = 0, m_val = 0, y_val = 0;
+        if (iss >> d_val >> dot1 >> m_val && dot1 == '.')
+        {
+            if (iss >> dot2 >> y_val)
+            {
+                if (dot2 != '.')
+                    y_val = 0;
+            }
+            else
+            {
+                y_val = today().getYear();
+            }
             Date temp(d_val, m_val, y_val);
-            if (temp.isValid())
+            // Конструктор при ошибке подставляет 01.01.2000, поэтому сверяем введённое
+            if (temp.isValid() && temp.getDay() == d_val && temp.getMonth() == m_val)
             {
                 *this = temp;
                 return;
             }
         }
 
-        // Если не получилось или дата некорректна
-        std::cout << "Ошибка: некорректная дата. Попробуйте снова.\n";
+        ui::error("некорректная дата. Пример: 05.12.2026, Enter - сегодня.");
     }
 }
 

@@ -2,6 +2,8 @@
 
 #include <iomanip> // std::setw, std::fixed, std::setprecision
 #include <limits>  // std::numeric_limits
+#include "ui.hpp"
+#include "Utf8.hpp"
 
 // Возвращает текстовое название приема пищи (например, "Завтрак")
 std::string mealTypeName(MealType t)
@@ -56,29 +58,7 @@ bool Meal::addProduct(const Product &p, double g)
 // Запрашивает у пользователя граммовку продукта и добавляет его в прием пищи
 bool Meal::addProductFromConsole(const Product &p)
 {
-    auto readDouble = [](const std::string &prompt) -> double
-    {
-        double v;
-        while (true)
-        {
-            std::cout << prompt;
-            if (std::cin >> v)
-            {
-                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // очистка буфера
-                if (v >= 0.0)
-                    return v;
-                std::cout << "Ошибка: значение не может быть отрицательным.\n";
-            }
-            else
-            {
-                std::cin.clear();
-                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-                std::cout << "Ошибка: введите число.\n";
-            }
-        }
-    };
-
-    double g = readDouble("Сколько грамм \"" + p.getName() + "\" съедено: ");
+    double g = ui::readDouble("Сколько грамм \"" + p.getName() + "\" (1-5000): ", 1.0, 5000.0);
     return addProduct(p, g);
 }
 
@@ -176,26 +156,23 @@ double Meal::getFiber() const
 // Выводит информацию о приеме пищи (список продуктов и итоговые БЖУ) в консоль
 void Meal::print() const
 {
-    std::cout << std::fixed << std::setprecision(1);
-    std::cout << mealTypeName(type) << ":\n";
+    ui::section(mealTypeName(type));
 
     if (products.empty())
     {
-        std::cout << "  (пусто)\n";
+        ui::hint("  пусто");
         return;
     }
 
     for (std::size_t i = 0; i < products.size(); ++i)
     {
-        std::cout << "  " << products[i].getName() << ", " << grams[i] << " г - "
-                  << products[i].calcCalories(grams[i]) << " ккал\n";
+        std::cout << "  " << utf8::padRight(utf8::cut(products[i].getName(), 28), 28)
+                  << utf8::padLeft(ui::num(grams[i], 0), 5) << " г  "
+                  << utf8::padLeft(ui::num(products[i].calcCalories(grams[i]), 0), 5) << " ккал\n";
     }
 
-    std::cout << "  Итого: " << getCalories() << " ккал | "
-              << "Б " << getProteins() << "  "
-              << "Ж " << getFats() << "  "
-              << "У " << getCarbs() << "  "
-              << "Кл " << getFiber() << "\n";
+    ui::hint("  итого " + ui::num(getCalories(), 0) + " ккал | Б " + ui::num(getProteins()) +
+             "  Ж " + ui::num(getFats()) + "  У " + ui::num(getCarbs()) + "  Кл " + ui::num(getFiber()));
 }
 
 // Сохраняет прием пищи (тип, продукты и граммовки) в бинарный файл

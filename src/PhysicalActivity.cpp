@@ -5,6 +5,8 @@
 #include <iomanip>   // std::setw, std::fixed, std::setprecision
 #include <limits>    // std::numeric_limits
 #include <algorithm> // std::transform
+#include "ui.hpp"
+#include "Utf8.hpp"
 
 // Возвращает множитель для MET в зависимости от интенсивности (низкая - 0.8, средняя - 1.0, высокая - 1.2)
 double intensityFactor(Intensity i)
@@ -90,28 +92,23 @@ double PhysicalActivity::calcKcal(double weightKg) const
     return calcKcal(weightKg, minutes, intensity);
 }
 
-// Рассчитывает сожженные калории по формуле: MET * множитель * вес * время (в часах)
+// Расход калорий НАД уровнем покоя: (MET * множитель - 1) * вес * время (в часах).
+// Единицу вычитаем потому, что 1 MET - это покой, а расход покоя уже заложен
+// в норму калорий (BMR * 1.2). Без вычитания он считался бы дважды.
 double PhysicalActivity::calcKcal(double weightKg, double minutes_, Intensity intensity_) const
 {
     if (weightKg < 0.0 || minutes_ < 0.0)
         return 0.0;
-    return met * intensityFactor(intensity_) * weightKg * (minutes_ / 60.0);
+    double net = met * intensityFactor(intensity_) - 1.0;
+    if (net < 0.0)
+        net = 0.0;
+    return net * weightKg * (minutes_ / 60.0);
 }
 
-// Оператор "меньше": алфавитная сортировка без учёта регистра
+// Оператор "меньше": алфавитная сортировка без учёта регистра (в том числе для кириллицы)
 bool PhysicalActivity::operator<(const PhysicalActivity &other) const
 {
-    std::string a(name);
-    std::string b(other.name);
-
-    std::transform(a.begin(), a.end(), a.begin(),
-                   [](unsigned char c)
-                   { return std::tolower(c); });
-    std::transform(b.begin(), b.end(), b.begin(),
-                   [](unsigned char c)
-                   { return std::tolower(c); });
-
-    return a < b;
+    return utf8::lower(name) < utf8::lower(other.name);
 }
 
 // Оператор равенства: сравнивает активности по названию
@@ -123,100 +120,38 @@ bool PhysicalActivity::operator==(const PhysicalActivity &other) const
 // Запрашивает у пользователя название и MET для добавления активности в каталог
 void PhysicalActivity::inputFromConsole()
 {
-    std::string tmpName;
-    std::cout << "Введите название активности: ";
-    std::getline(std::cin >> std::ws, tmpName);
-    setName(tmpName);
-
-    auto readDouble = [](const std::string &prompt) -> double
+    std::string tmpName = ui::readLine("Название активности: ");
+    while (tmpName.empty())
     {
-        double v;
-        while (true)
-        {
-            std::cout << prompt;
-            if (std::cin >> v)
-            {
-                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // очистка буфера
-                if (v >= 0.0)
-                    return v;
-                std::cout << "Ошибка: значение не может быть отрицательным.\n";
-            }
-            else
-            {
-                std::cin.clear();
-                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-                std::cout << "Ошибка: введите число.\n";
-            }
-        }
-    };
-
-    met = readDouble("MET активности (например, 9.8 для бега): ");
+        ui::error("название не может быть пустым.");
+        tmpName = ui::readLine("Название активности: ");
+    }
+    setName(tmpName);
+    ui::hint("MET показывает, во сколько раз активность тратит больше энергии, чем покой (ходьба 3.5, бег 9.8).");
+    met = ui::readDouble("MET активности (1-20): ", 1.0, 20.0);
 }
 
 // Запрашивает у пользователя время и интенсивность для записи тренировки в дневник
 void PhysicalActivity::inputWorkoutFromConsole()
 {
-    auto readDouble = [](const std::string &prompt) -> double
-    {
-        double v;
-        while (true)
-        {
-            std::cout << prompt;
-            if (std::cin >> v)
-            {
-                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-                if (v >= 0.0)
-                    return v;
-                std::cout << "Ошибка: значение не может быть отрицательным.\n";
-            }
-            else
-            {
-                std::cin.clear();
-                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-                std::cout << "Ошибка: введите число.\n";
-            }
-        }
-    };
-
-    minutes = readDouble("Длительность (мин): ");
-
-    int level = 0;
-    while (level < 1 || level > 3)
-    {
-        level = static_cast<int>(readDouble("Интенсивность (1 - низкая, 2 - средняя, 3 - высокая): "));
-        if (level < 1 || level > 3)
-            std::cout << "Ошибка: введите 1, 2 или 3.\n";
-    }
+    minutes = ui::readDouble("Длительность (мин): ", 1.0, 600.0);
+    int level = ui::choose("Интенсивность: ", {"низкая", "средняя", "высокая"});
     intensity = static_cast<Intensity>(level - 1);
 }
 
 // Выводит подробную информацию об активности (название, MET, время, интенсивность)
 void PhysicalActivity::print() const
 {
-    std::cout << "-----------------------------\n";
-    std::cout << "Активность: " << name << "\n";
-    std::cout << std::fixed << std::setprecision(1);
-    std::cout << "  MET:           " << met << "\n";
-    std::cout << "  Время:         " << minutes << " мин\n";
-    std::cout << "  Интенсивность: " << intensityName(intensity) << "\n";
-    std::cout << "-----------------------------\n";
+    ui::section(name);
+    ui::row("MET", ui::num(met));
+    ui::row("Время", ui::num(minutes, 0) + " мин");
+    ui::row("Интенсивность", intensityName(intensity));
 }
 
 // Выводит компактную информацию об активности (для списка каталога)
 void PhysicalActivity::printShort() const
 {
-    // setw считает байты, а кириллица в UTF-8 занимает 2 байта на букву,
-    // поэтому длину в символах считаем сами и добавляем пробелы вручную
-    std::size_t len = 0;
-    for (const char *p = name; *p != '\0'; ++p)
-    {
-        if ((static_cast<unsigned char>(*p) & 0xC0) != 0x80)
-            ++len;
-    }
-
-    std::cout << name << std::string(len < 30 ? 30 - len : 1, ' ')
-              << std::fixed << std::setprecision(1)
-              << "MET " << std::setw(5) << met << "\n";
+    std::cout << utf8::padRight(name, 26) << ui::dim("MET " + ui::num(met)) << "\n";
 }
 
 // Сохраняет активность в бинарный файл

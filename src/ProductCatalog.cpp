@@ -5,45 +5,99 @@
 #include <algorithm>
 #include <cctype>
 #include <limits>
+#include "Utf8.hpp"
+#include "ui.hpp"
 
-// Конструктор: создает каталог и автоматически загружает данные из файла
+// Конструктор: создает каталог и загружает данные из файла.
+// Если файла ещё нет, заполняет каталог базовым набором продуктов
 ProductCatalog::ProductCatalog(const std::string &file)
     : filename(file)
 {
-    loadFromFile();
+    if (!loadFromFile())
+    {
+        fillDefaults();
+    }
+}
+
+// Базовый набор продуктов (значения на 100 г: ккал, белки, жиры, углеводы, клетчатка)
+void ProductCatalog::fillDefaults()
+{
+    products.clear();
+    struct Item
+    {
+        const char *name;
+        double kcal, p, f, c, fiber;
+    };
+    static const Item items[] = {
+        // Мясо, рыба, яйца
+        {"Куриная грудка (варёная)", 165, 31, 3.6, 0, 0},
+        {"Индейка (филе)", 115, 22, 2, 0, 0},
+        {"Говядина (варёная)", 254, 26, 16, 0, 0},
+        {"Лосось", 208, 20, 13, 0, 0},
+        {"Треска", 82, 18, 0.7, 0, 0},
+        {"Яйцо куриное", 157, 12.7, 11.5, 0.7, 0},
+        // Молочные
+        {"Творог 5%", 121, 17, 5, 1.8, 0},
+        {"Творог обезжиренный", 71, 16, 0.2, 1.3, 0},
+        {"Йогурт натуральный", 60, 5, 3, 4, 0},
+        {"Молоко 2.5%", 52, 2.8, 2.5, 4.7, 0},
+        {"Сыр твёрдый", 350, 25, 27, 0, 0},
+        // Крупы, хлеб
+        {"Гречка (сухая)", 343, 12.6, 3.3, 62, 10},
+        {"Гречка (варёная)", 110, 4, 1, 21, 2.7},
+        {"Рис (варёный)", 130, 2.7, 0.3, 28, 0.4},
+        {"Овсянка (сухая)", 352, 12, 6, 60, 8},
+        {"Макароны (варёные)", 158, 5.5, 0.9, 31, 1.8},
+        {"Хлеб ржаной", 214, 6.6, 1.2, 40, 5.8},
+        // Овощи и фрукты
+        {"Картофель (варёный)", 82, 2, 0.4, 16.7, 1.4},
+        {"Яблоко", 52, 0.3, 0.2, 14, 2.4},
+        {"Банан", 96, 1.5, 0.5, 21, 2.6},
+        {"Огурец", 15, 0.8, 0.1, 3, 1},
+        {"Помидор", 20, 1.1, 0.2, 4, 1.2},
+        {"Брокколи", 34, 2.8, 0.4, 7, 2.6},
+        // Жиры, орехи
+        {"Масло оливковое", 884, 0, 100, 0, 0},
+        {"Арахисовая паста", 588, 25, 50, 20, 6},
+        {"Миндаль", 579, 21, 50, 22, 12},
+        // Сладкое и фастфуд
+        {"Шоколад молочный", 535, 7.6, 30, 59, 3},
+        {"Печенье сдобное", 450, 7, 15, 70, 2},
+        {"Чипсы", 520, 6, 33, 50, 4},
+        {"Пицца", 270, 11, 10, 33, 2},
+        {"Бургер", 295, 15, 14, 30, 1.5},
+        {"Газировка", 42, 0, 0, 10.5, 0}};
+    for (const auto &it : items)
+        products.push_back(Product(it.name, it.kcal, it.p, it.f, it.c, it.fiber));
+    sortAlphabetically();
 }
 
 // Загружает каталог продуктов из бинарного файла
-void ProductCatalog::loadFromFile()
+bool ProductCatalog::loadFromFile()
 {
     std::ifstream in(filename, std::ios::binary);
     if (!in.is_open())
     {
-        // Файла ещё нет, каталог остаётся пустым
-        return;
+        // Файла ещё нет
+        return false;
     }
-
-    products.clear();
 
     // Читаем количество записей
     std::size_t count = 0;
     in.read(reinterpret_cast<char *>(&count), sizeof(count));
+    if (!in || count > 100000)
+        return false;
 
-    // Проверка на корректность: размер файла должен соответствовать count записям
-    if (!in)
-        return;
-
-    products.resize(count);
+    std::vector<Product> loaded(count);
     for (std::size_t i = 0; i < count; ++i)
     {
-        products[i].load(in);
+        loaded[i].load(in);
         if (!in)
-        {
-            // Файл повреждён, очищаем каталог
-            products.clear();
-            return;
-        }
+            return false; // файл повреждён, текущие данные не трогаем
     }
+
+    products = loaded;
+    return true;
 }
 
 // Сохраняет каталог продуктов в бинарный файл
@@ -118,27 +172,15 @@ Product *ProductCatalog::findByName(const std::string &name)
     return nullptr;
 }
 
-// Ищет продукты по части названия (без учета регистра для латиницы)
+// Ищет продукты по части названия (без учета регистра, в том числе для кириллицы)
 std::vector<Product> ProductCatalog::searchByName(const std::string &query) const
 {
     std::vector<Product> result;
-    std::string lowerQuery = query;
-
-    // Приводим запрос к нижнему регистру
-    std::transform(lowerQuery.begin(), lowerQuery.end(), lowerQuery.begin(),
-                   [](unsigned char c)
-                   { return std::tolower(c); });
+    std::string lowerQuery = utf8::lower(query);
 
     for (const auto &p : products)
     {
-        std::string pName = p.getName();
-        // Приводим название продукта к нижнему регистру
-        std::transform(pName.begin(), pName.end(), pName.begin(),
-                       [](unsigned char c)
-                       { return std::tolower(c); });
-
-        // Если в названии есть искомая подстрока
-        if (pName.find(lowerQuery) != std::string::npos)
+        if (utf8::lower(p.getName()).find(lowerQuery) != std::string::npos)
         {
             result.push_back(p);
         }
@@ -153,19 +195,20 @@ void ProductCatalog::sortAlphabetically()
     std::sort(products.begin(), products.end());
 }
 
-// Выводит список всех продуктов в консоль (компактный формат)
+// Выводит список всех продуктов в консоль (компактный формат с номерами)
 void ProductCatalog::printAll() const
 {
     if (products.empty())
     {
-        std::cout << "Каталог пуст.\n";
+        ui::hint("Каталог пуст.");
         return;
     }
 
-    std::cout << "Каталог продуктов (" << products.size() << " шт.):\n";
-    for (const auto &p : products)
+    ui::hint("Значения на 100 г: ккал, белки, жиры, углеводы, клетчатка");
+    for (std::size_t i = 0; i < products.size(); ++i)
     {
-        p.printShort();
+        std::cout << utf8::padLeft(std::to_string(i + 1), 3) << "  ";
+        products[i].printShort();
     }
 }
 

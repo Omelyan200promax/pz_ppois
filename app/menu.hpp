@@ -9,30 +9,27 @@
 #include "Report.hpp"
 #include "FileManager.hpp"
 #include <string>
-#include <fstream>
 
 class Menu
 {
 private:
-    UserProfile user;
+    std::string dataDir;
+    FileManager fileManager;
     ProductCatalog productCatalog;
     ActivityCatalog activityCatalog;
+    UserProfile user;
     Diary diary;
     Calendar calendar{diary};
-    FileManager fileManager;
     bool running = true;
 
-    // Вспомогательные методы
-    int readInt(const std::string &prompt, int min, int max) const;
-    double readDouble(const std::string &prompt, double min, double max) const;
-    
-    bool login();                                  // Ввод ID: открыть существующего или создать нового
-    void saveCurrentUser();                        // Сохранить профиль + дневник в личный файл
-    void showInitialSetup(const std::string &id);  // Ввод данных нового пользователя
-    void recalculateActivityAverage(); // Пересчет среднего расхода на тренировках
-    int calculateStreak();             // Подсчет дней подряд
+    // --- Вход и сохранение ---
+    bool login();                                 // Ввод ID: открыть существующего или создать нового
+    void saveCurrentUser();                       // Сохранить профиль + дневник в личный файл
+    void showInitialSetup(const std::string &id); // Ввод данных нового пользователя
+    void refreshStatus();                         // Обновить статус по серии дней подряд
+    int calculateStreak() const;                  // Подсчет дней подряд
 
-    // Пункты меню
+    // --- Пункты меню ---
     void showMainMenu();
     void showPersonalData();
     void showDiary();
@@ -41,12 +38,28 @@ private:
     void showNewEntry();
     void showReport();
     void showResult();
-    
-    // Подменю дневника
+    void showActivityCatalog();
+
+    // --- Личные данные ---
+    void updateWeightDialog();
+    void changeActivitiesDialog();
+
+    // --- Дневник ---
     void showDiaryEntryMenu(DiaryEntry &entry);
+    void printDayProgress(const DiaryEntry &entry) const;
     void addProductToMeal(DiaryEntry &entry);
+    void addWater(DiaryEntry &entry);
+    void addActivityToEntry(DiaryEntry &entry);
+    void removeFromEntry(DiaryEntry &entry);
+
+    // --- Каталог продуктов ---
+    void printProductList(const std::vector<Product> &list) const;
+    void filterProducts();
+
 public:
-    void run(); 
+    // dir - папка, где хранятся все данные (пользователи, каталоги)
+    explicit Menu(const std::string &dir = "data");
+    void run();
 };
 
 #endif // MENU_HPP

@@ -191,8 +191,13 @@ void TestDevMenu::testReport()
     std::cout << "\n--- Тест Report ---\n";
     std::cout << "Генерируем 10 дней с разной едой и активностью...\n";
 
-    diary.clear();                  // <--- ДОБАВИТЬ ЭТО
-    user.setAvgActivityCalories(0); // <--- И ЭТО (сбрасываем старые тренировки)
+    diary.clear();
+
+    // Если профиль ещё не вводили (тест 1), берём пробный, чтобы нормы не были нулевыми
+    if (user.getWeight() <= 0.0)
+        user.configure("Тест", Gender::FEMALE, 20, 62.0, 168.0, 24.0, Goal::MAINTAIN, 62.0, 0, 0.0);
+    else
+        user.setActivityPerKg(0.0); // сбрасываем старые тренировки
 
     // Продукты для теста
     Product apple("Яблоко", 52, 0.3, 0.2, 14, 2.4);

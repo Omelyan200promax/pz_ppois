@@ -25,7 +25,8 @@ public:
 
 private:
     // Вспомогательный метод для определения вердикта
-    static Verdict checkVerdict(double actual, double target, double tolerancePercent);
+    // oneSided = true: превышение нормы не считается нарушением (белок, активность)
+    static Verdict checkVerdict(double actual, double target, double tolerancePercent, bool oneSided = false);
 
     // Получить название вердикта
     static std::string getVerdictName(Verdict v);
