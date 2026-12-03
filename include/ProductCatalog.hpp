@@ -16,12 +16,16 @@ private:
     std::vector<Product> products;
     std::string filename = "catalog.bin";
 
+    // Базовый набор продуктов (если файла каталога ещё нет)
+    void fillDefaults();
+
 public:
     // Конструктор принимает имя файла, по умолчанию catalog.bin
     explicit ProductCatalog(const std::string &file = "catalog.bin");
 
-    // Загрузка и сохранение бинарного файла
-    void loadFromFile();
+    // Загрузка и сохранение бинарного файла.
+    // loadFromFile возвращает false, если файла нет или он повреждён.
+    bool loadFromFile();
     void saveToFile() const;
 
     // Добавление, удаление, редактирование

@@ -40,6 +40,9 @@ public:
     // Проверка на корректность (например, 31.02 - некорректно)
     bool isValid() const;
 
+    // Короткое название дня недели: "пн", "вт" ...
+    std::string weekdayShort() const;
+
     // Форматирование в строку "DD.MM.YYYY"
     std::string toString() const;
 
@@ -54,8 +57,22 @@ public:
     bool operator>(const Date &other) const;
     bool operator>=(const Date &other) const;
 
-    // Ввод с консоли с валидацией (пользователь не сможет ввести 32 января)
-    void inputFromConsole();
+    // Сегодняшняя дата по системным часам
+    static Date today();
+
+    // Номер дня (количество дней от 01.01.1970). Нужен для разницы между датами
+    int toDayNumber() const;
+    static Date fromDayNumber(int dayNumber);
+
+    // Сколько дней от a до b (b позже a - результат положительный)
+    static int daysBetween(const Date &a, const Date &b);
+
+    // Дата через n дней (n может быть отрицательным)
+    Date addDays(int n) const;
+
+    // Ввод с консоли с валидацией (пользователь не сможет ввести 32 января).
+    // Enter - сегодня, "-1" - вчера, иначе ДД.ММ.ГГГГ (или ДД.ММ - текущий год).
+    void inputFromConsole(const std::string &prompt = "Дата (Enter - сегодня, -1 - вчера, или ДД.ММ.ГГГГ): ");
 
     // Вывод в консоль
     void print() const;

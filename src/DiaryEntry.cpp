@@ -1,6 +1,8 @@
 #include "DiaryEntry.hpp"
 #include "PhysicalActivity.hpp"
 #include <iomanip> // std::fixed, std::setprecision
+#include "ui.hpp"
+#include "Utf8.hpp"
 
 // Конструктор: создает запись дневника на указанную дату
 DiaryEntry::DiaryEntry(const Date &date_) : date(date_)
@@ -155,43 +157,36 @@ bool DiaryEntry::operator<(const DiaryEntry &other) const
 // Выводит полную информацию за день (еду, воду, сон, активности)
 void DiaryEntry::print(double waterNorm, double sleepNorm, double weightKg, double bmr) const
 {
-    std::cout << "==============================\n";
-    std::cout << "Запись за " << date.toString() << "\n";
-    std::cout << "==============================\n";
+    ui::title("Запись за " + date.toString() + ", " + date.weekdayShort());
 
     breakfast.print();
     lunch.print();
     dinner.print();
     snack.print();
 
-    std::cout << std::fixed << std::setprecision(1);
-    std::cout << "------------------------------\n";
-    std::cout << "Всего за день: " << getTotalCalories() << " ккал | "
-              << "Б " << getTotalProteins() << "  "
-              << "Ж " << getTotalFats() << "  "
-              << "У " << getTotalCarbs() << "  "
-              << "Кл " << getTotalFiber() << "\n";
+    std::cout << "\n";
+    ui::section("За день");
+    ui::row("Съедено", ui::num(getTotalCalories(), 0) + " ккал");
+    ui::row("Б / Ж / У", ui::num(getTotalProteins(), 0) + " / " + ui::num(getTotalFats(), 0) + " / " +
+                             ui::num(getTotalCarbs(), 0) + " г, клетчатка " + ui::num(getTotalFiber(), 0) + " г");
 
+    std::cout << "  ";
     water.print(waterNorm);
+    std::cout << "  ";
     sleep.print(sleepNorm, bmr);
 
-    std::cout << "Физическая активность:\n";
     if (activities.empty())
     {
-        std::cout << "  (нет)\n";
+        ui::row("Активность", ui::dim("нет"));
     }
     for (const auto &a : activities)
     {
-        std::cout << "  " << a.getName() << ", " << a.getMinutes() << " мин, "
-                  << "интенсивность: " << intensityName(a.getIntensity());
+        std::string line = a.getName() + ", " + ui::num(a.getMinutes(), 0) + " мин, " +
+                           intensityName(a.getIntensity());
         if (weightKg > 0.0)
-            std::cout << " - " << a.calcKcal(weightKg) << " ккал";
-        std::cout << "\n";
+            line += ui::dim("  ~" + ui::num(a.calcKcal(weightKg), 0) + " ккал");
+        ui::row("Активность", line);
     }
-    if (weightKg > 0.0 && !activities.empty())
-        std::cout << "  Сожжено всего: " << getBurnedKcal(weightKg) << " ккал\n";
-
-    std::cout << "==============================\n";
 }
 
 // Сохраняет запись (дату, еду, воду, сон, активности) в бинарный файл

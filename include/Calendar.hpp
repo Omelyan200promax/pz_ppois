@@ -4,6 +4,7 @@
 #include "Diary.hpp"
 #include "Date.hpp"
 #include "DiaryEntry.hpp"
+#include "UserProfile.hpp"
 #include <iostream>
 
 /*
@@ -20,11 +21,12 @@ private:
 public:
     explicit Calendar(Diary &d);
 
-    // Вывод всех записей, отсортированных по дате
-    void printAll() const;
+    // Таблица всех записей, отсортированных по дате.
+    // Если передан профиль, считаются и показываются расход на активности и нормы.
+    void printAll(const UserProfile *user = nullptr) const;
 
-    // Поиск и вывод записи на конкретную дату
-    void searchByDate(const Date &date) const;
+    // Поиск и вывод записи на конкретную дату. Возвращает false, если записи нет.
+    bool searchByDate(const Date &date, const UserProfile *user = nullptr) const;
 
     // Удаление записи по дате
     bool deleteByDate(const Date &date);

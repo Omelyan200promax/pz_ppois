@@ -4,6 +4,8 @@
 #include <limits>    // std::numeric_limits
 #include <algorithm> // std::transform, std::tolower
 #include <locale>
+#include "ui.hpp"
+#include "Utf8.hpp"
 
 // Конструктор: создает продукт с заданными названием и пищевой ценностью на 100 г
 Product::Product(const std::string &name_,
@@ -121,20 +123,10 @@ double Product::calcFiber(double grams) const
     return fiber * grams / 100.0;
 }
 
-// Оператор "меньше": алфавитная сортировка без учёта регистра
+// Оператор "меньше": алфавитная сортировка без учёта регистра (в том числе для кириллицы)
 bool Product::operator<(const Product &other) const
 {
-    std::string a(name);
-    std::string b(other.name);
-
-    std::transform(a.begin(), a.end(), a.begin(),
-                   [](unsigned char c)
-                   { return std::tolower(c); });
-    std::transform(b.begin(), b.end(), b.begin(),
-                   [](unsigned char c)
-                   { return std::tolower(c); });
-
-    return a < b;
+    return utf8::lower(name) < utf8::lower(other.name);
 }
 
 // Оператор равенства: сравнивает продукты по названию
@@ -146,64 +138,42 @@ bool Product::operator==(const Product &other) const
 // Запрашивает у пользователя данные о продукте (название и БЖУ) для создания нового
 void Product::inputFromConsole()
 {
-    std::string tmpName;
-    std::cout << "Введите название продукта: ";
-    std::getline(std::cin >> std::ws, tmpName);
+    std::string tmpName = ui::readLine("Название продукта: ");
+    while (tmpName.empty())
+    {
+        ui::error("название не может быть пустым.");
+        tmpName = ui::readLine("Название продукта: ");
+    }
     setName(tmpName);
 
-    auto readDouble = [](const std::string &prompt) -> double
-    {
-        double v;
-        while (true)
-        {
-            std::cout << prompt;
-            if (std::cin >> v)
-            {
-                if (v < 0.0)
-                {
-                    std::cout << "Ошибка: значение не может быть отрицательным.\n";
-                    continue;
-                }
-                std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n'); // очистка буфера
-                return v;
-            }
-            std::cin.clear();
-            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-            std::cout << "Ошибка: введите число.\n";
-        }
-    };
-
-    calories = readDouble("Калорийность на 100 г (ккал): ");
-    proteins = readDouble("Белки на 100 г (г):         ");
-    fats = readDouble("Жиры на 100 г (г):          ");
-    carbs = readDouble("Углеводы на 100 г (г):      ");
-    fiber = readDouble("Клетчатка на 100 г (г):     ");
+    ui::hint("Все значения - на 100 г продукта.");
+    calories = ui::readDouble("  Калорийность (ккал): ", 0.0, 950.0);
+    proteins = ui::readDouble("  Белки (г): ", 0.0, 100.0);
+    fats = ui::readDouble("  Жиры (г): ", 0.0, 100.0);
+    carbs = ui::readDouble("  Углеводы (г): ", 0.0, 100.0);
+    fiber = ui::readDouble("  Клетчатка (г): ", 0.0, 100.0);
 }
 
 // Выводит подробную информацию о продукте (все значения на 100 г)
 void Product::print() const
 {
-    std::cout << "-----------------------------\n";
-    std::cout << "Продукт: " << name << "\n";
-    std::cout << std::fixed << std::setprecision(1);
-    std::cout << "  Калории   (на 100 г): " << calories << " ккал\n";
-    std::cout << "  Белки     (на 100 г): " << proteins << " г\n";
-    std::cout << "  Жиры      (на 100 г): " << fats << " г\n";
-    std::cout << "  Углеводы  (на 100 г): " << carbs << " г\n";
-    std::cout << "  Клетчатка (на 100 г): " << fiber << " г\n";
-    std::cout << "-----------------------------\n";
+    ui::section(name);
+    ui::row("Калории", ui::num(calories) + " ккал / 100 г");
+    ui::row("Белки", ui::num(proteins) + " г");
+    ui::row("Жиры", ui::num(fats) + " г");
+    ui::row("Углеводы", ui::num(carbs) + " г");
+    ui::row("Клетчатка", ui::num(fiber) + " г");
 }
 
 // Выводит компактную информацию о продукте (одна строка для таблицы каталога)
 void Product::printShort() const
 {
-    std::cout << std::left << std::setw(30) << name
-              << std::right << std::fixed << std::setprecision(1)
-              << std::setw(8) << calories << " ккал | "
-              << "Б " << std::setw(5) << proteins << "  "
-              << "Ж " << std::setw(5) << fats << "  "
-              << "У " << std::setw(5) << carbs << "  "
-              << "Кл " << std::setw(5) << fiber << "\n";
+    std::cout << utf8::padRight(utf8::cut(name, 28), 28)
+              << utf8::padLeft(ui::num(calories, 0), 5) << " ккал  "
+              << "Б " << utf8::padLeft(ui::num(proteins), 5) << "  "
+              << "Ж " << utf8::padLeft(ui::num(fats), 5) << "  "
+              << "У " << utf8::padLeft(ui::num(carbs), 5) << "  "
+              << "Кл " << utf8::padLeft(ui::num(fiber), 4) << "\n";
 }
 
 // Сохраняет продукт в бинарный файл (записывает все поля в фиксированном порядке)

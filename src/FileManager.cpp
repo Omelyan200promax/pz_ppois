@@ -11,7 +11,7 @@ namespace
 {
     // Метка в начале личного файла: по ней видно, что это наш файл, и какой версии формат
     const std::uint32_t FILE_MAGIC = 0x4B525444; // "DTRK" в little-endian
-    const std::uint32_t FILE_VERSION = 1;
+    const std::uint32_t FILE_VERSION = 2; // 2: профиль хранит startWeight и план активности
 
     const std::size_t ID_FIELD_SIZE = 32;                                    // char id[32] в индексе
     const std::size_t INDEX_HEADER_SIZE = sizeof(std::uint32_t);             // count

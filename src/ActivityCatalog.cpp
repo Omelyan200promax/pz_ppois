@@ -3,6 +3,10 @@
 #include <iostream>
 #include <algorithm>
 #include "PhysicalActivity.hpp"
+#include "ui.hpp"
+#include "Utf8.hpp"
+
+const char *ActivityCatalog::WALKING_NAME = "Ходьба";
 
 // Конструктор: загружает данные из файла или задает базовый набор активностей
 ActivityCatalog::ActivityCatalog(const std::string &file)
@@ -13,6 +17,10 @@ ActivityCatalog::ActivityCatalog(const std::string &file)
     {
         fillDefaults();
     }
+    // Растяжку из каталога убрали: если она осталась в старом файле, удаляем
+    removeActivity("Растяжка");
+    // Единый порядок: ходьба первой, остальные по алфавиту
+    sortAlphabetically();
 }
 
 // Заполняет каталог базовым набором активностей по умолчанию
@@ -20,20 +28,19 @@ void ActivityCatalog::fillDefaults()
 {
     activities.clear();
 
-    // Низкая активность (MET 2.0 - 3.9)
-    activities.push_back(PhysicalActivity("Ходьба", 3.0));
+    // Низкая активность (MET до 4)
+    activities.push_back(PhysicalActivity(WALKING_NAME, 3.5));
     activities.push_back(PhysicalActivity("Йога", 2.5));
     activities.push_back(PhysicalActivity("Пилатес", 3.0));
-    activities.push_back(PhysicalActivity("Растяжка", 2.3));
 
-    // Средняя активность (MET 4.0 - 7.9)
+    // Средняя активность (MET 4 - 8)
     activities.push_back(PhysicalActivity("Плавание", 6.0));
     activities.push_back(PhysicalActivity("Велосипед", 6.0));
     activities.push_back(PhysicalActivity("Танцы", 5.5));
     activities.push_back(PhysicalActivity("Силовая тренировка", 5.0));
     activities.push_back(PhysicalActivity("Домашняя уборка", 4.5));
 
-    // Высокая активность (MET 8.0+)
+    // Высокая активность (MET от 8)
     activities.push_back(PhysicalActivity("Бег", 9.8));
     activities.push_back(PhysicalActivity("Скакалка", 10.0));
     activities.push_back(PhysicalActivity("Бокс / Кикбоксинг", 9.0));
@@ -145,26 +152,32 @@ PhysicalActivity *ActivityCatalog::findByName(const std::string &name)
     return nullptr;
 }
 
-// Сортирует активности в каталоге по алфавиту
+// Сортирует активности по алфавиту, но ходьба всегда первая:
+// номера в списке не должны меняться между запусками и вводами
 void ActivityCatalog::sortAlphabetically()
 {
     // Используем operator< из PhysicalActivity
     std::sort(activities.begin(), activities.end());
+
+    auto it = std::find_if(activities.begin(), activities.end(),
+                           [](const PhysicalActivity &a) { return a.getName() == WALKING_NAME; });
+    if (it != activities.end())
+        std::rotate(activities.begin(), it, it + 1);
 }
 
-// Выводит список всех активностей в консоль
+// Выводит список всех активностей в консоль (с номерами)
 void ActivityCatalog::printAll() const
 {
     if (activities.empty())
     {
-        std::cout << "Каталог активностей пуст.\n";
+        ui::hint("Каталог активностей пуст.");
         return;
     }
 
-    std::cout << "Каталог активностей (" << activities.size() << " шт.):\n";
-    for (const auto &a : activities)
+    for (std::size_t i = 0; i < activities.size(); ++i)
     {
-        a.printShort();
+        std::cout << utf8::padLeft(std::to_string(i + 1), 3) << "  ";
+        activities[i].printShort();
     }
 }
 

@@ -125,14 +125,12 @@ void Diary::printAll() const
         return;
     }
 
-    std::cout << "Записи дневника (" << entries.size() << " шт.):\n";
+    std::cout << "Записей: " << entries.size() << "\n";
     for (const auto &e : entries)
     {
         std::cout << "  " << e.getDate().toString();
         if (e.isEmpty())
-        {
-            std::cout << " [пусто]";
-        }
+            std::cout << "  пусто";
         std::cout << "\n";
     }
 }
